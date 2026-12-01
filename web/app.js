@@ -295,7 +295,7 @@ async function send(obj) { if (!link) return; try { await sendRaw(JSON.stringify
 
 function connectWs(host) {
   return new Promise((resolve) => {
-    const url = (location.protocol === "https:" ? "wss://" : "ws://") + host + ":81/";
+    const url = (location.protocol === "https:" ? "wss://" : "ws://") + host + ":5000/ws";
     let w;
     try { w = new WebSocket(url); } catch (e) { say("Indirizzo non valido: " + host, true); return resolve(); }
     let opened = false;
@@ -664,7 +664,7 @@ function compDraw() {
   $("compPts").textContent = compPtsLive.toFixed(1);
   $("compMsg").textContent = tuneLaunching ? "Lancio: la trave mantiene l'inclinazione selezionata; il PID parte allo scadere."
     : tuneVia ? "PID attivo." : compState === 1 ? "Metti la palla in fondo alla trave (lato opposto al sensore) e lasciala!"
-    : "Tieni la palla vicino all'obiettivo (±6 cm): ogni sbarra vale fino a 2,5 punti, totale massimo 10.";
+    : "Tieni la palla vicino all'obiettivo (±5 cm): ogni sbarra vale fino a 2 punti, totale massimo 10.";
   boxes($("compWins"), compWin, compState === 2 ? compCur : -1);
 }
 function compTele(o) {

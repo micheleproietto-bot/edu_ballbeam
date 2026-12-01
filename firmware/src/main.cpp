@@ -11,9 +11,8 @@
 #include "secrets.h"
 #define HAVE_WIFI 1
 #include <WiFi.h>
-#include <WebServer.h>
 #include <ESPmDNS.h>
-#include <WebSocketsServer.h>
+#include <ESPAsyncWebServer.h>
 extern const uint8_t page_gz_start[] asm("_binary_embed_page_html_gz_start");   // pagina web compressa (embed_page.py)
 extern const uint8_t page_gz_end[]   asm("_binary_embed_page_html_gz_end");
 #endif
@@ -34,6 +33,7 @@ extern const uint8_t page_gz_end[]   asm("_binary_embed_page_html_gz_end");
 #define CTRL_MS   5           // periodo del ciclo di controllo (ms)
 #define CTRL_DT   (CTRL_MS / 1000.0f)
 #define RANGE_MS  20          // tempo di misura del sensore (ms): a 10 ms il VL53L4CD non dà misure valide a questa distanza
+#define TELEMETRY_MS 25       // aggiornamento browser a 40 Hz
 
 // ---------- Configurazione (modificabile da browser con "cfg") ----------
 static float cfgCenter = 91.0f;  // angolo servo con trave orizzontale (misurato sulla trave reale)
@@ -413,19 +413,27 @@ static void handleLine(const char* line) {
 }
 
 #ifdef HAVE_WIFI
-// ---------- Wi-Fi: pagina web (porta 80) + WebSocket (porta 81), stesso protocollo della seriale ----------
-static WebServer http(80);
-static WebSocketsServer wsServer(81);
+// ---------- Wi-Fi: pagina web e WebSocket sulla stessa porta ----------
+static AsyncWebServer http(5000);
+static AsyncWebSocket wsServer("/ws");
 static bool netStarted = false;
 static uint32_t wifiLastTry = 0;
 static char wsBuf[12288];
 
-static void onWsEvent(uint8_t num, WStype_t type, uint8_t* payload, size_t length) {
-  if (type == WStype_CONNECTED) { wsClients = wsClients + 1; }
-  else if (type == WStype_DISCONNECTED) { if (wsClients > 0) wsClients = wsClients - 1; }
-  else if (type == WStype_TEXT) {
+static void onWsEvent(AsyncWebSocket* server, AsyncWebSocketClient* client, AwsEventType type,
+                      void* arg, uint8_t* payload, size_t length) {
+  (void)server;
+  if (type == WS_EVT_CONNECT) { wsClients = wsClients + 1; }
+  else if (type == WS_EVT_DISCONNECT) { if (wsClients > 0) wsClients = wsClients - 1; }
+  else if (type == WS_EVT_DATA) {
+    AwsFrameInfo* info = (AwsFrameInfo*)arg;
+    if (info->opcode != WS_TEXT) return;
+    if (!info->final || info->index != 0 || info->len != length) {
+      client->text("{\"e\":\"err\",\"m\":\"messaggio WebSocket frammentato non supportato\"}");
+      return;
+    }
     if (length == 0) return;
-    if (length >= sizeof(wsBuf)) { sendErr("riga troppo lunga"); return; }
+    if (length >= sizeof(wsBuf)) { client->text("{\"e\":\"err\",\"m\":\"riga troppo lunga\"}"); return; }
     memcpy(wsBuf, payload, length); wsBuf[length] = 0;
     handleLine(wsBuf);
   }
@@ -447,22 +455,22 @@ static void netLoop() {
     if (!netStarted) {
       netStarted = true;
       MDNS.begin("ballbeam");                        // http://ballbeam.local
-      http.on("/", HTTP_GET, []() {
-        http.sendHeader("Content-Encoding", "gzip");
-        http.sendHeader("Cache-Control", "no-cache");
-        http.send_P(200, "text/html", (const char*)page_gz_start, (size_t)(page_gz_end - page_gz_start));
+      http.on("/", HTTP_GET, [](AsyncWebServerRequest* request) {
+        AsyncWebServerResponse* response = request->beginResponse(
+          200, "text/html", page_gz_start, (size_t)(page_gz_end - page_gz_start));
+        response->addHeader("Content-Encoding", "gzip");
+        response->addHeader("Cache-Control", "no-cache");
+        request->send(response);
       });
-      http.on("/health", HTTP_GET, []() { http.send(200, "text/plain", "ok"); });
-      http.onNotFound([]() { http.send(404, "text/plain", "non trovato"); });
-      http.begin();
-      wsServer.begin();
+      http.on("/health", HTTP_GET, [](AsyncWebServerRequest* request) { request->send(200, "text/plain", "ok"); });
+      http.onNotFound([](AsyncWebServerRequest* request) { request->send(404, "text/plain", "non trovato"); });
       wsServer.onEvent(onWsEvent);
+      http.addHandler(&wsServer);
+      http.begin();
       JsonDocument w; w["e"] = "wifi"; w["ip"] = WiFi.localIP().toString(); sendDoc(w);
     }
-    http.handleClient();
-    wsServer.loop();
     String l; int n = 0;
-    while (n++ < 8 && wsPop(l)) wsServer.broadcastTXT(l);
+    while (n++ < 8 && wsPop(l)) wsServer.textAll(l);
   } else if (millis() - wifiLastTry > 15000) {        // rete persa: riprova
     wifiLastTry = millis();
     WiFi.reconnect();
@@ -514,7 +522,7 @@ void loop() {
   netLoop();
 #endif
   static uint32_t lastTel = 0;
-  if (millis() - lastTel >= 50) {
+  if (millis() - lastTel >= TELEMETRY_MS) {
     lastTel = millis();
     JsonDocument t;
     t["t"] = millis();

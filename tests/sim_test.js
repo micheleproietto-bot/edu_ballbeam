@@ -102,11 +102,11 @@ const evs = (r, e) => r.lines.filter((l) => l.e === e);
   ok(evs(r, "err").pop().m === "JSON non valido", "programma troppo annidato rifiutato come dal firmware (limite JSON 40)");
 }
 
-// 9. telemetria ~20 Hz e messaggio "mostra"
+// 9. telemetria ~40 Hz e messaggio "mostra"
 {
   const r = rig({});
   r.prog([{ o: "say", v: 3.5 }, { o: "wait", v: 1 }]); r.run(1000);
-  ok(r.tele.length >= 19 && r.tele.length <= 21, `telemetria a 20 Hz (${r.tele.length} righe in 1 s)`);
+  ok(r.tele.length >= 39 && r.tele.length <= 41, `telemetria a 40 Hz (${r.tele.length} righe in 1 s)`);
   ok(evs(r, "log").length === 1 && evs(r, "log")[0].v === 3.5, "blocco mostra -> evento log");
 }
 

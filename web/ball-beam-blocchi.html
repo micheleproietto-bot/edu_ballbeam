@@ -4037,12 +4037,12 @@ return Blockly.Msg;
 })(typeof globalThis !== "undefined" ? globalThis : this);
 </script>
 <script>// Punteggio della competizione — gemello di firmware/lib/scorer/scorer.h (stesse regole, stessi test).
-// 60 s = 10 finestre da 6 s; un campione ogni 50 ms vale "dentro" se la misura è recente e |errore| <= 6 cm.
-// Ogni finestra vale fino a 2.5 punti; il totale è limitato a 10.
+// 60 s = 10 finestre da 6 s; un campione ogni 50 ms vale "dentro" se la misura è recente e |errore| <= 5 cm.
+// Ogni finestra vale fino a 2 punti; il totale è limitato a 10.
 (function (root) {
   "use strict";
   const f = Math.fround;
-  const WINDOWS = 10, TICKS_PER_WINDOW = 120, TOTAL_TICKS = WINDOWS * TICKS_PER_WINDOW, BAND = f(6.0), UNSEEN_ERR = 35;
+  const WINDOWS = 10, TICKS_PER_WINDOW = 120, TOTAL_TICKS = WINDOWS * TICKS_PER_WINDOW, BAND = f(5.0), UNSEEN_ERR = 35;
 
   class Scorer {
     constructor() { this.reset(); }
@@ -4059,7 +4059,7 @@ return Blockly.Msg;
       return this.ticks % TICKS_PER_WINDOW === 0 ? w : -1;
     }
     windowFill(w) { return f(this.inW[w] / TICKS_PER_WINDOW); }
-    windowPoints(w) { return f(this.windowFill(w) * 2.5); }
+    windowPoints(w) { return f(this.windowFill(w) * 2); }
     points() { let s = 0; for (let w = 0; w < WINDOWS; w++) s = f(s + this.windowPoints(w)); return Math.min(10, s); }
     mae() { return this.ticks ? f(this.absErr / this.ticks) : 0; }
   }
@@ -4321,7 +4321,7 @@ return Blockly.Msg;
         physics();
         if (S.t % 20 === 0) control();
         advanceProgram();
-        if (S.t % 50 === 0) {
+        if (S.t % 25 === 0) {
           const m = { t: S.t, x: +S.pos.toFixed(1), sp: S.sp, a: +S.angle.toFixed(1), run: (S.running || S.tune || compActive()) ? 1 : 0, pid: S.pid ? 1 : 0, ok: S.posOk ? 1 : 0 };
           if (S.running && S.cur >= 0) m.s = S.cur;
           if (S.tuneLaunchActive) m.tl = S.tuneLaunchLeft;
@@ -4644,7 +4644,7 @@ async function send(obj) { if (!link) return; try { await sendRaw(JSON.stringify
 
 function connectWs(host) {
   return new Promise((resolve) => {
-    const url = (location.protocol === "https:" ? "wss://" : "ws://") + host + ":81/";
+    const url = (location.protocol === "https:" ? "wss://" : "ws://") + host + ":5000/ws";
     let w;
     try { w = new WebSocket(url); } catch (e) { say("Indirizzo non valido: " + host, true); return resolve(); }
     let opened = false;
@@ -5013,7 +5013,7 @@ function compDraw() {
   $("compPts").textContent = compPtsLive.toFixed(1);
   $("compMsg").textContent = tuneLaunching ? "Lancio: la trave mantiene l'inclinazione selezionata; il PID parte allo scadere."
     : tuneVia ? "PID attivo." : compState === 1 ? "Metti la palla in fondo alla trave (lato opposto al sensore) e lasciala!"
-    : "Tieni la palla vicino all'obiettivo (±6 cm): ogni sbarra vale fino a 2,5 punti, totale massimo 10.";
+    : "Tieni la palla vicino all'obiettivo (±5 cm): ogni sbarra vale fino a 2 punti, totale massimo 10.";
   boxes($("compWins"), compWin, compState === 2 ? compCur : -1);
 }
 function compTele(o) {

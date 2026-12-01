@@ -8,7 +8,7 @@
   "use strict";
   const { createInterp, clampf } = root.BBInterp || require("./interp.js");
   const { Scorer } = root.BBScorer || require("./scorer.js");
-  const COMP_COUNTDOWN_MS = 3000, COMP_RUN_MS = 60000, COMP_TICK_MS = 50, COMP_LAUNCH_DEG = -6;   // come nel firmware
+  const COMP_COUNTDOWN_MS = 3000, COMP_RUN_MS = 60000, COMP_TICK_MS = 50, COMP_LAUNCH_DEG = -6, TELEMETRY_MS = 25;   // come nel firmware
   const HOLD_MS = 3000, HARD_LIMIT = 35, G = 981 /* cm/s^2 */, K_BALL = 5 / 7 /* sfera piena che rotola */;
 
   function createSim(opts) {
@@ -251,7 +251,7 @@
         physics();
         if (S.t % 20 === 0) control();
         advanceProgram();
-        if (S.t % 50 === 0) {
+        if (S.t % TELEMETRY_MS === 0) {
           const m = { t: S.t, x: +S.pos.toFixed(1), sp: S.sp, a: +S.angle.toFixed(1), run: (S.running || S.tune || compActive()) ? 1 : 0, pid: S.pid ? 1 : 0, ok: S.posOk ? 1 : 0 };
           if (S.running && S.cur >= 0) m.s = S.cur;
           if (S.tuneLaunchActive) m.tl = S.tuneLaunchLeft;

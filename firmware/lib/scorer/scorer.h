@@ -3,7 +3,7 @@
 //
 // Regole: 60 s divisi in 10 finestre da 6 s. Ogni 50 ms si guarda un campione: conta come "dentro"
 // se la misura è recente (valid) e l'errore |obiettivo - posizione| è <= BAND. Ogni finestra vale
-// fino a 2.5 punti; il totale è limitato a 10.
+// fino a 2 punti; il totale è limitato a 10.
 #pragma once
 #include <stdint.h>
 
@@ -13,8 +13,8 @@ struct Scorer {
   static const int WINDOWS = 10;
   static const int TICKS_PER_WINDOW = 120;               // 120 campioni da 50 ms = 6 s
   static const int TOTAL_TICKS = WINDOWS * TICKS_PER_WINDOW;
-  static constexpr float BAND = 6.0f;                    // ± cm dall'obiettivo
-  static constexpr float POINTS_PER_WINDOW = 2.5f;
+  static constexpr float BAND = 5.0f;                    // ± cm dall'obiettivo
+  static constexpr float POINTS_PER_WINDOW = 2.0f;
   static constexpr float MAX_POINTS = 10.0f;
   static constexpr float UNSEEN_ERR = 35.0f;             // errore attribuito ai campioni senza misura (solo per l'errore medio)
 
